@@ -63,14 +63,51 @@ Infrastructure (AI, 저장) ─┘
 | `Common` | `EntityId<T>`, `ScenarioId`, `PlaythroughId`, `Registry<T>`, `RiskLevel` |
 | `Definitions` | `ScenarioDefinition`과 하위 정의. 작가가 만든 불변 데이터 |
 | `State` | `GameState`, `GameStateFactory`. 플레이마다 따로 갖는 상태 |
+| `Actions` | `ActionRequest`부터 `ActionResult`까지 플레이어 행동을 처리하는 단일 흐름 |
 
-폴더 사이의 참조 방향은 `State -> Definitions -> Common`이다. 타입별 설명은 [DATA_STRUCTURE.md](DATA_STRUCTURE.md)에 있다.
+폴더 사이의 참조 방향은 `Actions -> State -> Definitions -> Common`이다. 타입별 설명은 [DATA_STRUCTURE.md](DATA_STRUCTURE.md)에 있다.
 
 `RiskLevel`은 행동 위험도 `Safe`, `Dangerous`, `Reckless`다. 실패 결과의 위험성을 뜻하며 성공 확률을 직접 바꾸지 않는다.
 
 `GameState`의 변경 메서드는 `internal`이다. Core 밖(AI, UI)에서는 상태를 읽을 수만 있다.
 
-판정, 행동, 조건, 효과, 사건은 후속 작업에서 추가한다.
+## 행동 처리 흐름
+
+자유 입력과 선택지는 모두 `ActionRequest`가 되어 `ActionProcessor.Process`를 거친다.
+
+```text
+ActionRequest
+   │  ActionValidator        형식·주체·지원 여부 검사 → IActionRule.Validate (행동별 검사)
+   │                         통과하지 못하면 여기서 끝난다
+   ▼
+ActionPlan                   IActionRule.CreatePlan
+   │  IActionJudge           판정이 필요할 때만 호출
+   ▼
+ActionResolution
+   │  IActionExecutor        바꿀 내용을 정한다. 상태를 직접 바꾸지 않는다
+   ▼
+ActionExecution
+   │  ActionProcessor        상태 변경을 최대 한 건 적용한다
+   ▼
+ActionResult
+```
+
+### 권한
+
+- AI와 UI는 `ActionRequest`를 만들 뿐이다. 허용 여부, 난이도, 결과는 Core가 정한다.
+- 이 흐름에서 상태를 바꾸는 곳은 `ActionProcessor`의 마지막 단계뿐이다. 그래서 중간에 오류가 나면 상태는 처음 그대로다.
+- 규칙, 판정, 실행의 구현은 상태를 읽기만 해야 한다. Core 밖의 구현은 변경 메서드를 호출할 수 없지만, Core 안의 구현은 컴파일러가 막아 주지 않으므로 이 약속을 지켜야 한다.
+
+### 후속 연결 지점
+
+| 작업 | 연결할 곳 |
+|---|---|
+| TRPG-005 판정 | `IActionJudge` 구현. 2d6 공식 |
+| TRPG-006 조건·효과 | `IActionRule`, `IActionExecutor` 구현. 여러 변경을 한 번에 적용하려면 `ActionExecution`을 확장한다 |
+| TRPG-007 사건 | `IGameEvent`의 내용 |
+| AI 연결 | 자유 입력을 해석해 `ActionRequest`를 만든다 |
+
+위 인터페이스의 실제 구현은 아직 없고 테스트용 대역만 있다. 등록된 행동이 없으므로 지금은 모든 행동이 `UnsupportedAction`으로 거부된다.
 
 ## 테스트 실행
 
