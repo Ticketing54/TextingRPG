@@ -58,9 +58,19 @@ Infrastructure (AI, 저장) ─┘
 
 ## 현재 Core 내용
 
-- `RiskLevel`: 행동 위험도 `Safe`, `Dangerous`, `Reckless`. 실패 결과의 위험성을 뜻하며 성공 확률을 직접 바꾸지 않는다.
+| 폴더 | 내용 |
+|---|---|
+| `Common` | `EntityId<T>`, `ScenarioId`, `PlaythroughId`, `Registry<T>`, `RiskLevel` |
+| `Definitions` | `ScenarioDefinition`과 하위 정의. 작가가 만든 불변 데이터 |
+| `State` | `GameState`, `GameStateFactory`. 플레이마다 따로 갖는 상태 |
 
-정의, 상태, ID, Registry, 판정은 후속 작업에서 추가한다.
+폴더 사이의 참조 방향은 `State -> Definitions -> Common`이다. 타입별 설명은 [DATA_STRUCTURE.md](DATA_STRUCTURE.md)에 있다.
+
+`RiskLevel`은 행동 위험도 `Safe`, `Dangerous`, `Reckless`다. 실패 결과의 위험성을 뜻하며 성공 확률을 직접 바꾸지 않는다.
+
+`GameState`의 변경 메서드는 `internal`이다. Core 밖(AI, UI)에서는 상태를 읽을 수만 있다.
+
+판정, 행동, 조건, 효과, 사건은 후속 작업에서 추가한다.
 
 ## 테스트 실행
 
